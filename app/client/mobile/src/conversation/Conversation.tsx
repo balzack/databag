@@ -421,12 +421,10 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
                     style={{color: state.textColorSet ? state.textColor : theme.colors.onSurface, fontSize: state.textSize}}
                     outlineColor="transparent"
                     activeOutlineColor={Colors.placeholder}
-                    spellcheck={false}
                     autoComplete="off"
-                    autoCapitalize="none"
-                    autoCorrect={false}
+                    autoCapitalize="sentences"
                     placeholder={state.strings.newMessage}
-                    placeholderTextColor={state.textColorSet ? state.textColor : theme.colors.tertiery}
+                    placeholderTextColor={state.textColorSet ? state.textColor : theme.colors.tertiary}
                     selectionColor={state.textColorSet ? state.textColor : theme.colors.onSurface}
                     value={state.message}
                     onChangeText={value => actions.setMessage(value)}
