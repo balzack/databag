@@ -17,10 +17,18 @@ func Logger(inner http.Handler, name string) http.Handler {
 
 		inner.ServeHTTP(w, r)
 
+		requestURL := *r.URL
+		requestValues := requestURL.Query()
+		if requestValues.Has("token") {
+			requestValues.Set("token", "[REDACTED]")
+		}
+		
+		requestURL.RawQuery = requestValues.Encode()
+
 		log.Printf(
 			"%s %s %s %s",
 			r.Method,
-			r.RequestURI,
+			requestURL.RequestURI(),
 			name,
 			time.Since(start),
 		)
