@@ -14,6 +14,7 @@ import {Confirm} from '../confirm/Confirm';
 import {Shimmer} from './shimmer/Shimmer';
 import {BlurView} from '@react-native-community/blur';
 import {sanitizeUrl} from '@braintree/sanitize-url';
+import {useWindowLayout} from '../utils/useWindowLayout';
 
 export function Message({topic, card, profile, host, select}: {topic: Topic; card: Card | null; profile: Profile | null; host: boolean; select: (id: null | string) => void}) {
   const {state, actions} = useMessage();
@@ -38,6 +39,7 @@ export function Message({topic, card, profile, host, select}: {topic: Topic; car
   const fontStyle = styles.linkText;
   const [options, setOptions] = useState(false);
   const theme = useTheme();
+  const wide = useWindowLayout() === 'large';
 
   useEffect(() => {
     setTimeout(() => setShowAsset(true), 2000);
@@ -226,7 +228,7 @@ export function Message({topic, card, profile, host, select}: {topic: Topic; car
       });
 
   return (
-    <View style={styles.message}>
+    <View style={[styles.message, wide && styles.wideMessage]}>
       <View style={styles.component}>
         <View style={styles.headerContainer}>
           {name && <Text numberOfLines={1} style={styles.labelName}>{name}</Text>}

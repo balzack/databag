@@ -8,6 +8,7 @@ import {Confirm} from '../confirm/Confirm';
 import {BlurView} from '@react-native-community/blur';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {useWindowLayout} from '../utils/useWindowLayout';
 
 export function Accounts() {
   const {state, actions} = useAccounts();
@@ -24,7 +25,7 @@ export function Accounts() {
   const [token, setToken] = useState('');
   const [tokenCopy, setTokenCopy] = useState(false);
   const [more, setMore] = useState(null as null | string);
-  const layout = Platform.isPad ? 'large' : 'small';
+  const layout = useWindowLayout();
 
   useEffect(() => {
     loadAccounts();

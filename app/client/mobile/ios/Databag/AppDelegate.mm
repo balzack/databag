@@ -6,6 +6,7 @@
 #import <React/RCTLinkingManager.h> 
 
 #import <React/RCTBundleURLProvider.h>
+#import "SceneDelegate.h"
 
 @implementation AppDelegate
 
@@ -38,6 +39,16 @@
 #endif
 }
 
+
+- (UISceneConfiguration *)application:(UIApplication *)application
+configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession
+                               options:(UISceneConnectionOptions *)options
+{
+  UISceneConfiguration *config = [[UISceneConfiguration alloc] initWithName:@"Default Configuration"
+                                                                sessionRole:connectingSceneSession.role];
+  config.delegateClass = [SceneDelegate class];
+  return config;
+}
 
 - (BOOL)application:(UIApplication *)application
             openURL:(NSURL *)url

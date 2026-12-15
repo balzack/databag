@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Platform, TouchableOpacity, Modal, Image, View, Pressable} from 'react-native';
+import {TouchableOpacity, Modal, Image, View, Pressable} from 'react-native';
 import {useTheme, Icon, Button, IconButton, Switch, Surface, Divider, TextInput, Text} from 'react-native-paper';
 import {styles} from './Setup.styled';
 import {useSetup} from './useSetup.hook';
@@ -10,6 +10,7 @@ import {InputCode} from '../utils/InputCode';
 import {BlurView} from '@react-native-community/blur';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {useWindowLayout} from '../utils/useWindowLayout';
 
 export function Setup() {
   const {state, actions} = useSetup();
@@ -17,7 +18,7 @@ export function Setup() {
   const [secretCopy, setSecretCopy] = useState(false);
   const [confirmingAuth, setConfirmingAuth] = useState(false);
   const theme = useTheme();
-  const layout = Platform.isPad ? 'large' : 'small';
+  const layout = useWindowLayout();
 
   const errorParams = {
     title: state.strings.operationFailed,

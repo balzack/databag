@@ -34,6 +34,11 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
+  },
+  // Paper warns when a Surface has overflow hidden; clip in this inner View instead.
+  channelsClip: {
+    width: '100%',
+    borderRadius: 8,
     overflow: 'hidden',
   },
   header: {

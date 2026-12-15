@@ -1,10 +1,11 @@
 import React, {useEffect, useState} from 'react';
-import {Keyboard, Animated, useAnimatedValue, View, Platform} from 'react-native';
+import {Keyboard, Animated, useAnimatedValue, View} from 'react-native';
 import {useRing} from './useRing.hook';
 import {styles} from './Ring.styled';
 import {useTheme, Text, Surface, IconButton, ActivityIndicator} from 'react-native-paper';
 import {Confirm} from '../confirm/Confirm';
 import {Colors} from '../constants/Colors';
+import {useWindowLayout} from '../utils/useWindowLayout';
 
 const ACCEPT_DELAY_MS = 100;
 
@@ -18,6 +19,7 @@ export function Ring() {
   const [declining, setDeclining] = useState(null as null | string);
   const scale = useAnimatedValue(0);
   const theme = useTheme();
+  const layout = useWindowLayout();
 
   useEffect(() => {
     if (accepting || state.calling || state.calls.length > 0) {
@@ -123,7 +125,7 @@ export function Ring() {
   };
 
   const sizeStyle = {marginBottom: 8, width: '100%', height: scale};
-  const borderStyle = Platform.isPad ? {...styles.ring, borderRadius: 16} : {...styles.ring, borderRadius: 0};
+  const borderStyle = layout === 'large' ? {...styles.ring, borderRadius: 16} : {...styles.ring, borderRadius: 0};
 
   return (
     <Animated.View style={sizeStyle}>

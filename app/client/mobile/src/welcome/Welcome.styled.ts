@@ -1,17 +1,14 @@
 import {StyleSheet} from 'react-native';
 
 export const styles = StyleSheet.create({
-  splash: {
-    position: 'absolute',
-    display: 'flex',
+  mark: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    height: '100%',
-  },
-  typer: {
-    width: 286,
-    height: 192,
+    flexShrink: 1,
+    minHeight: 0,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   full: {
     width: '100%',
@@ -36,7 +33,7 @@ export const styles = StyleSheet.create({
     display: 'flex',
     flexDirection: 'column',
     paddingTop: 64,
-    flexGrow: 1,
+    flexShrink: 0,
   },
   header: {
     width: '100%',

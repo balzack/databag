@@ -12,11 +12,12 @@ import {InputCode} from '../utils/InputCode';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {Confirm} from '../confirm/Confirm';
 import Slider from '@react-native-community/slider';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {activateKeepAwake, deactivateKeepAwake} from '@sayem314/react-native-keep-awake';
 
 export function Settings({layout, setupNav}: {layout: string, setupNav: {back: () => void; next: () => void}}) {
   const {state, actions} = useSettings();
+  const insets = useSafeAreaInsets();
   const [alert, setAlert] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [sealing, setSealing] = useState(false);
@@ -458,7 +459,7 @@ export function Settings({layout, setupNav}: {layout: string, setupNav: {back: (
     <View>
       <View style={styles.settings}>
         {setupNav && layout !== 'large' && (
-          <Surface elevation={9} mode="flat" style={styles.navHeader}>
+          <Surface elevation={9} mode="flat" style={[styles.navHeader, {paddingLeft: insets.left, paddingRight: insets.right}]}>
             <Pressable style={styles.navIcon} onPress={setupNav?.back}>
               <Icon size={32} source="left" color={'white'} />
             </Pressable>
@@ -467,7 +468,7 @@ export function Settings({layout, setupNav}: {layout: string, setupNav: {back: (
           </Surface>
         )}
         {!setupNav && layout !== 'large' && (
-          <Surface mode="flat" elevation={9} style={styles.navHeader}>
+          <Surface mode="flat" elevation={9} style={[styles.navHeader, {paddingLeft: insets.left, paddingRight: insets.right}]}>
             <Text style={styles.smHeader}>{state.strings.settings}</Text>
           </Surface>
         )}

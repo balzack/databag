@@ -5,6 +5,10 @@ export const styles = StyleSheet.create({
   message: {
     width: '100%',
   },
+  wideMessage: {
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   component: {
     width: '100%',
     display: 'flex',

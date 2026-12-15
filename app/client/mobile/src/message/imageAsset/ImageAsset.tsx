@@ -7,9 +7,11 @@ import {styles} from './ImageAsset.styled';
 import {BlurView} from '@react-native-community/blur';
 import {ReactNativeZoomableView} from '@openspacelabs/react-native-zoomable-view';
 import FastImage from 'react-native-fast-image';
+import {useWindowLayout} from '../../utils/useWindowLayout';
 
 export function ImageAsset({topicId, asset, loaded, show}: {topicId: string; asset: MediaAsset; loaded: () => void; show: boolean}) {
   const {state, actions} = useImageAsset(topicId, asset);
+  const preview = useWindowLayout() === 'large' ? 176 : 92;
   const [modal, setModal] = useState(false);
   const opacity = useAnimatedValue(0);
   const [cleared, setCleared] = useState(false);
@@ -56,7 +58,7 @@ export function ImageAsset({topicId, asset, loaded, show}: {topicId: string; ass
     <Surface elevation={1} style={styles.image}>
       {state.thumbUrl && (
         <Pressable onPress={showImage}>
-          <Animated.Image style={[styles.thumb, {opacity}]} resizeMode="contain" height={92} width={92 * state.ratio} source={{uri: state.thumbUrl}} onLoad={actions.loaded} />
+          <Animated.Image style={[styles.thumb, {opacity}]} resizeMode="contain" height={preview} width={preview * state.ratio} source={{uri: state.thumbUrl}} onLoad={actions.loaded} />
         </Pressable>
       )}
       <Modal animationType="fade" transparent={true} supportedOrientations={['portrait', 'landscape']} visible={modal} onRequestClose={hideImage}>

@@ -1,15 +1,32 @@
-import React, {useEffect, useState, useCallback} from 'react';
+import React, {useEffect, useState, useCallback, useContext, createContext} from 'react';
 import {Surface, IconButton, Icon, Menu, Button, Text, TextInput, useTheme} from 'react-native-paper';
-import {Pressable, Platform, FlatList, View} from 'react-native';
+import {Pressable, Platform, FlatList, View, useWindowDimensions} from 'react-native';
 import {styles} from './Content.styled';
 import {useContent} from './useContent.hook';
 import {Channel} from '../channel/Channel';
 import {Selector} from '../selector/Selector';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BlurView} from '@react-native-community/blur';
 import {Confirm} from '../confirm/Confirm';
+import {useKeyboardOverlap} from '../utils/useKeyboardOverlap';
+import {coverRailInset, isDuoCoverScreen} from '../utils/windowLayout';
 
 const keyExtractor = (channel: any) => `${channel.cardId}:${channel.channelId}`;
+
+// Keyboard overlap plus the side safe area. The list keeps its height.
+type ChannelListInset = {bottom: number; left: number; right: number; padBottom: number | null};
+const ChannelListCover = createContext<ChannelListInset>({bottom: 0, left: 0, right: 0, padBottom: null});
+
+function channelCoverProps(inset: ChannelListInset) {
+  return {
+    // Vertical inset only. Horizontal contentInset makes a vertical list scroll sideways.
+    contentInset: {top: 0, right: 0, bottom: inset.bottom, left: 0},
+    scrollIndicatorInsets: {top: 0, right: inset.right, bottom: inset.bottom, left: inset.left},
+    contentInsetAdjustmentBehavior: 'never' as const,
+    alwaysBounceHorizontal: false,
+    showsHorizontalScrollIndicator: false,
+  };
+}
 
 const AllTab = React.memo(function AllTab({
   focused,
@@ -38,10 +55,12 @@ const AllTab = React.memo(function AllTab({
   setLeave: (params: any) => void;
   setRemove: (params: any) => void;
 }) {
+  const cover = useContext(ChannelListCover);
   return (
     <FlatList
       style={styles.channels}
-      contentContainerStyle={styles.flatListContent}
+      contentContainerStyle={[styles.flatListContent, {paddingLeft: cover.left, paddingRight: cover.right, ...(cover.padBottom != null ? {paddingBottom: cover.padBottom} : null)}]}
+      {...channelCoverProps(cover)}
       data={data}
       initialNumToRender={8}
       maxToRenderPerBatch={4}
@@ -232,10 +251,12 @@ const UnreadTab = React.memo(function UnreadTab({
   setLeave: (params: any) => void;
   setRemove: (params: any) => void;
 }) {
+  const cover = useContext(ChannelListCover);
   return (
     <FlatList
       style={styles.channels}
-      contentContainerStyle={styles.flatListContent}
+      contentContainerStyle={[styles.flatListContent, {paddingLeft: cover.left, paddingRight: cover.right, ...(cover.padBottom != null ? {paddingBottom: cover.padBottom} : null)}]}
+      {...channelCoverProps(cover)}
       data={data}
       initialNumToRender={8}
       maxToRenderPerBatch={4}
@@ -401,10 +422,12 @@ const FavoritesTab = React.memo(function FavoritesTab({
   setLeave: (params: any) => void;
   setRemove: (params: any) => void;
 }) {
+  const cover = useContext(ChannelListCover);
   return (
     <FlatList
       style={styles.channels}
-      contentContainerStyle={styles.flatListContent}
+      contentContainerStyle={[styles.flatListContent, {paddingLeft: cover.left, paddingRight: cover.right, ...(cover.padBottom != null ? {paddingBottom: cover.padBottom} : null)}]}
+      {...channelCoverProps(cover)}
       data={data}
       initialNumToRender={8}
       maxToRenderPerBatch={4}
@@ -582,6 +605,15 @@ export function Content({
   const {state, actions} = useContent();
   const [, setAdding] = useState(false);
   const theme = useTheme();
+  const keyboardOverlap = useKeyboardOverlap();
+  const insets = useSafeAreaInsets();
+  const dim = useWindowDimensions();
+  const coverScreen = isDuoCoverScreen(dim.width, dim.height);
+  const channelCover = layout === 'large' ? keyboardOverlap : 0;
+  // Large layout is the left pane, flush with the screen's left edge only.
+  const listLeft = insets.left;
+  const listRight = layout === 'large' ? 0 : coverScreen ? coverRailInset(insets.right) : insets.right;
+  const listPadBottom = coverScreen ? Math.max(insets.bottom, 12) : null;
   const [alert, setAlert] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [leave, setLeave] = useState(null as null | {cardId: string | null; channelId: string});
@@ -717,6 +749,7 @@ export function Content({
   const emptyTab = !allTab && !unreadTab && !favoritesTab;
 
   return (
+    <ChannelListCover.Provider value={{bottom: channelCover, left: listLeft, right: listRight, padBottom: listPadBottom}}>
     <View style={styles.container}>
       <View style={styles.content}>
         <Surface elevation={layout === 'large' ? 3 : 9} mode="flat" style={layout === 'large' ? styles.searchInputPad : {}}>
@@ -795,7 +828,7 @@ export function Content({
           </View>
         </View>
         { layout !== 'large' && (
-          <View style={styles.tabs}>
+          <View style={[styles.tabs, {paddingLeft: 16 + listLeft, paddingRight: 16 + listRight}]}>
             <Pressable style={tab === 'all' ? styles.opaque : styles.opacity} onPress={() => setTab('all')}>
               <Surface style={styles.tab} elevation={tab === 'all' ? 10 : 2}>
                 <Text style={tab === 'all' ? styles.tabSet : styles.tabUnset} color="white">
@@ -824,5 +857,6 @@ export function Content({
       <Confirm show={Boolean(leave)} busy={leaving} params={leaveParams} />
       <Confirm show={Boolean(admin)} params={adminParams} />
     </View>
+    </ChannelListCover.Provider>
   );
 }

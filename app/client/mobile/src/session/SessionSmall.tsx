@@ -1,6 +1,6 @@
-import React, {useState, useEffect} from 'react';
-import {Platform, Pressable, View, useColorScheme} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import React, {useState, useEffect, useContext, useRef} from 'react';
+import {Keyboard, Platform, Pressable, View, useColorScheme, useWindowDimensions} from 'react-native';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {RingContextProvider} from '../context/RingContext';
 import {styles} from './Session.styled';
 import {IconButton, Surface, Text, Icon, useTheme} from 'react-native-paper';
@@ -15,7 +15,9 @@ import {Conversation} from '../conversation/Conversation';
 import {Assemble} from '../assemble/Assemble';
 import {Members} from '../members/Members';
 import {useSession} from './useSession.hook';
-import {NavigationContainer, DefaultTheme, DarkTheme} from '@react-navigation/native';
+import {NavigationContainer, DefaultTheme, DarkTheme, StackActions, useNavigationContainerRef} from '@react-navigation/native';
+import {AppContext} from '../context/AppContext';
+import {ContextType} from '../context/ContextType';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {Colors} from '../constants/Colors';
 import {Ring} from '../ring/Ring';
@@ -23,19 +25,33 @@ import {Call} from '../call/Call';
 import {Welcome} from '../welcome/Welcome';
 import {Request} from '../request/Request';
 import {Ready} from '../ready/Ready';
+import {coverRailRight, isDuoCoverScreen} from '../utils/windowLayout';
 
 const ContactStack = createNativeStackNavigator();
 const ContentStack = createNativeStackNavigator();
 const OnboardStack = createNativeStackNavigator();
 
-function ContentTab({scheme, textCard, contentTab, share}: {scheme: string; textCard: {cardId: null | string}; contentTab: () => void; share: {filePath: string; mimeType: string}}) {
-  const openConversation = props => {
+function ContentTab({scheme, textCard, contentTab, share, navRef}: {scheme: string; textCard: {cardId: null | string}; contentTab: () => void; share: {filePath: string; mimeType: string}; navRef?: {current: any}}) {
+  const app = useContext(AppContext) as ContextType;
+  const navigationRef = useNavigationContainerRef<any>();
+  if (navRef) {
+    navRef.current = navigationRef;
+  }
+  const openConversation = (props: {navigation: {navigate: (screen: string) => void}}) => {
     props.navigation.navigate('conversation');
     contentTab();
   };
 
+  // Folding onto the cover display swaps in this stack. The channel stays
+  // selected in app state, so reopen it on top of the list and Back still works.
+  const restoreConversation = () => {
+    if (app.state.focus) {
+      navigationRef.navigate('conversation');
+    }
+  };
+
   return (
-    <NavigationContainer theme={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <NavigationContainer ref={navigationRef} onReady={restoreConversation} theme={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ContentStack.Navigator initialRouteName="contacts" screenOptions={{headerShown: false}}>
         <ContentStack.Screen name="content" options={{headerBackTitleVisible: false}}>
           {props => (
@@ -143,6 +159,23 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
   const [disconnected, setDisconnected] = useState(false);
   const [showDisconnected, setShowDisconnected] = useState(false);
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const dim = useWindowDimensions();
+  const coverScreen = isDuoCoverScreen(dim.width, dim.height);
+  const contentNav = useRef<any>(null);
+
+  const showCoverTopics = () => {
+    Keyboard.dismiss();
+    if (contentNav.current?.isReady?.()) {
+      contentNav.current.dispatch(StackActions.popToTop());
+    }
+    setTab('content');
+  };
+
+  const showCoverTab = (name: string) => {
+    Keyboard.dismiss();
+    setTab(name);
+  };
 
   const textContact = (cardId: null | string) => {
     setTextCard({cardId});
@@ -194,9 +227,11 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
         <Surface elevation={9}>
           <SafeAreaView style={styles.full} edges={['top']}>
             <View style={styles.screen}>
-              <Ring />
+              <View style={{paddingLeft: insets.left, paddingRight: insets.right}}>
+                <Ring />
+              </View>
               <View style={[styles.body, showContent]}>
-                <ContentTab share={share} textCard={textCard} scheme={scheme} contentTab={contentTab} />
+                <ContentTab share={share} textCard={textCard} scheme={scheme} contentTab={contentTab} navRef={contentNav} />
               </View>
               <View style={[styles.body, showContact]}>
                 <ContactTab textContact={textContact} callContact={callContact} scheme={scheme} />
@@ -206,10 +241,48 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
                   <Settings showLogout={true} />
                 </Surface>
               </View>
+              {coverScreen && (
+                <View
+                  style={[styles.coverRail, {right: coverRailRight(insets.right), bottom: Math.max(insets.bottom, 12)}]}
+                  accessibilityRole="tablist">
+                  <IconButton
+                    accessibilityLabel="Topics"
+                    accessibilityState={{selected: tab === 'content'}}
+                    style={styles.coverRailButton}
+                    mode="contained"
+                    icon={tab === 'content' ? 'chat-circle-filled' : 'chat-circle'}
+                    iconColor={tab === 'content' ? theme.colors.primary : theme.colors.onSurface}
+                    size={26}
+                    onPress={showCoverTopics}
+                  />
+                  <IconButton
+                    accessibilityLabel="Contacts"
+                    accessibilityState={{selected: tab === 'contacts'}}
+                    style={styles.coverRailButton}
+                    mode="contained"
+                    icon={tab === 'contacts' ? 'address-book-filled' : 'address-book'}
+                    iconColor={tab === 'contacts' ? theme.colors.primary : theme.colors.onSurface}
+                    size={26}
+                    onPress={() => showCoverTab('contacts')}
+                  />
+                  <IconButton
+                    accessibilityLabel="Settings"
+                    accessibilityState={{selected: tab === 'settings'}}
+                    style={styles.coverRailButton}
+                    mode="contained"
+                    icon={tab === 'settings' ? 'gear-six-filled' : 'gear-six'}
+                    iconColor={tab === 'settings' ? theme.colors.primary : theme.colors.onSurface}
+                    size={26}
+                    onPress={() => showCoverTab('settings')}
+                  />
+                </View>
+              )}
+              {!coverScreen && (
               <Surface style={styles.tabContainer} elevation={4}>
+                <View style={styles.tabClip}>
                 <BlurView style={styles.blur} blurType="light" blurAmount={8} reducedTransparencyFallbackColor="dark" />
                 <View style={[styles.tabBar, {backgroundColor: theme.colors.bar}]}>
-                  <SafeAreaView edges={['bottom']}>
+                  <SafeAreaView edges={['bottom', 'left', 'right']}>
                     <View style={styles.tabs}>
                       {tab === 'content' && (
                         <IconButton
@@ -280,7 +353,9 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
                     </View>
                   </SafeAreaView>
                 </View>
+                </View>
               </Surface>
+              )}
             </View>
           </SafeAreaView>
           {state.showWelcome && <Onboarding scheme={scheme} />}

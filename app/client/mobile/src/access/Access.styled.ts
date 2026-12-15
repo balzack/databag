@@ -1,18 +1,14 @@
 import {StyleSheet} from 'react-native';
 
 export const styles = StyleSheet.create({
-  splash: {
-    position: 'absolute',
-    display: 'flex',
+  mark: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
-    height: '100%',
-    paddingTop: 32,
-  },
-  typer: {
-    width: 286,
-    height: 257,
+    flexShrink: 1,
+    minHeight: 0,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   mfaModal: {
     fontSize: 20,
