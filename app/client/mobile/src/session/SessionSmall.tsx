@@ -1,5 +1,5 @@
-import React, {useState, useEffect, useContext} from 'react';
-import {Platform, Pressable, View, useColorScheme, useWindowDimensions} from 'react-native';
+import React, {useState, useEffect, useContext, useRef} from 'react';
+import {Keyboard, Platform, Pressable, View, useColorScheme, useWindowDimensions} from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {RingContextProvider} from '../context/RingContext';
 import {styles} from './Session.styled';
@@ -15,7 +15,7 @@ import {Conversation} from '../conversation/Conversation';
 import {Assemble} from '../assemble/Assemble';
 import {Members} from '../members/Members';
 import {useSession} from './useSession.hook';
-import {NavigationContainer, DefaultTheme, DarkTheme, useNavigationContainerRef} from '@react-navigation/native';
+import {NavigationContainer, DefaultTheme, DarkTheme, StackActions, useNavigationContainerRef} from '@react-navigation/native';
 import {AppContext} from '../context/AppContext';
 import {ContextType} from '../context/ContextType';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
@@ -31,9 +31,12 @@ const ContactStack = createNativeStackNavigator();
 const ContentStack = createNativeStackNavigator();
 const OnboardStack = createNativeStackNavigator();
 
-function ContentTab({scheme, textCard, contentTab, share}: {scheme: string; textCard: {cardId: null | string}; contentTab: () => void; share: {filePath: string; mimeType: string}}) {
+function ContentTab({scheme, textCard, contentTab, share, navRef}: {scheme: string; textCard: {cardId: null | string}; contentTab: () => void; share: {filePath: string; mimeType: string}; navRef?: {current: any}}) {
   const app = useContext(AppContext) as ContextType;
   const navigationRef = useNavigationContainerRef<any>();
+  if (navRef) {
+    navRef.current = navigationRef;
+  }
   const openConversation = (props: {navigation: {navigate: (screen: string) => void}}) => {
     props.navigation.navigate('conversation');
     contentTab();
@@ -159,6 +162,20 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
   const insets = useSafeAreaInsets();
   const dim = useWindowDimensions();
   const coverScreen = isDuoCoverScreen(dim.width, dim.height);
+  const contentNav = useRef<any>(null);
+
+  const showCoverTopics = () => {
+    Keyboard.dismiss();
+    if (contentNav.current?.isReady?.()) {
+      contentNav.current.dispatch(StackActions.popToTop());
+    }
+    setTab('content');
+  };
+
+  const showCoverTab = (name: string) => {
+    Keyboard.dismiss();
+    setTab(name);
+  };
 
   const textContact = (cardId: null | string) => {
     setTextCard({cardId});
@@ -214,7 +231,7 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
                 <Ring />
               </View>
               <View style={[styles.body, showContent]}>
-                <ContentTab share={share} textCard={textCard} scheme={scheme} contentTab={contentTab} />
+                <ContentTab share={share} textCard={textCard} scheme={scheme} contentTab={contentTab} navRef={contentNav} />
               </View>
               <View style={[styles.body, showContact]}>
                 <ContactTab textContact={textContact} callContact={callContact} scheme={scheme} />
@@ -236,7 +253,7 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
                     icon={tab === 'content' ? 'chat-circle-filled' : 'chat-circle'}
                     iconColor={tab === 'content' ? theme.colors.primary : theme.colors.onSurface}
                     size={26}
-                    onPress={() => setTab('content')}
+                    onPress={showCoverTopics}
                   />
                   <IconButton
                     accessibilityLabel="Contacts"
@@ -246,7 +263,7 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
                     icon={tab === 'contacts' ? 'address-book-filled' : 'address-book'}
                     iconColor={tab === 'contacts' ? theme.colors.primary : theme.colors.onSurface}
                     size={26}
-                    onPress={() => setTab('contacts')}
+                    onPress={() => showCoverTab('contacts')}
                   />
                   <IconButton
                     accessibilityLabel="Settings"
@@ -256,7 +273,7 @@ export function SessionSmall({share}: {share: {filePath: string; mimeType: strin
                     icon={tab === 'settings' ? 'gear-six-filled' : 'gear-six'}
                     iconColor={tab === 'settings' ? theme.colors.primary : theme.colors.onSurface}
                     size={26}
-                    onPress={() => setTab('settings')}
+                    onPress={() => showCoverTab('settings')}
                   />
                 </View>
               )}

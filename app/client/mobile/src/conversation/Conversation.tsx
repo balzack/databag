@@ -126,6 +126,7 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
   };
 
   const onClose = () => {
+    Keyboard.dismiss();
     close();
 
     setTimeout(() => {
