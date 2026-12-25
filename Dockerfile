@@ -3,8 +3,12 @@ WORKDIR /app
 
 # Download the node dependencies first before adding the rest for caching
 COPY ./app/client/web/package.json ./app/client/web/yarn.lock ./
-RUN --mount=type=cache,target=/root/.yarn YARN_CACHE_FOLDER=/root/.yarn \
-  yarn --frozen-lockfile
+
+ARG TARGETARCH
+
+RUN --mount=type=cache,id=yarn-${TARGETARCH},target=/root/.yarn,sharing=locked \
+    YARN_CACHE_FOLDER=/root/.yarn \
+    yarn --frozen-lockfile
 
 COPY ./app/client/web/ ./
 RUN --mount=type=cache,target=/root/.yarn YARN_CACHE_FOLDER=/root/.yarn \
