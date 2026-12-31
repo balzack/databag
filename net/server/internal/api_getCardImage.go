@@ -1,7 +1,6 @@
 package databag
 
 import (
-	"bytes"
 	"databag/internal/store"
 	"encoding/base64"
 	"errors"
@@ -46,5 +45,5 @@ func GetCardProfileImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// response with content
-	http.ServeContent(w, r, "image", time.Unix(slot.Card.Updated, 0), bytes.NewReader(data))
+	serveImage(w, r, data, time.Unix(slot.Card.Updated, 0))
 }

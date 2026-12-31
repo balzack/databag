@@ -1,7 +1,6 @@
 package databag
 
 import (
-	"bytes"
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -30,5 +29,5 @@ func GetProfileImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// response with content
-	http.ServeContent(w, r, "image", time.Unix(account.Updated, 0), bytes.NewReader(data))
+	serveImage(w, r, data, time.Unix(account.Updated, 0))
 }

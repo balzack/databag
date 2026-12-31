@@ -1,7 +1,6 @@
 package databag
 
 import (
-	"bytes"
 	"databag/internal/store"
 	"encoding/base64"
 	"errors"
@@ -50,5 +49,5 @@ func GetNodeAccountImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// response with content
-	http.ServeContent(w, r, "image", time.Unix(account.Updated, 0), bytes.NewReader(data))
+	serveImage(w, r, data, time.Unix(account.Updated, 0))
 }
