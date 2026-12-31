@@ -1,5 +1,5 @@
 import React from 'react';
-import {Platform} from 'react-native';
+import {useWindowLayout} from './useWindowLayout';
 
 interface LayoutSelectorProps<T> {
   SmallComponent: React.ComponentType<T>;
@@ -8,7 +8,8 @@ interface LayoutSelectorProps<T> {
 }
 
 export function LayoutSelector<T>({SmallComponent, LargeComponent, props}: LayoutSelectorProps<T>) {
-  if (Platform.isPad) {
+  const layout = useWindowLayout();
+  if (layout === 'large') {
     return <LargeComponent {...props} />;
   }
   return <SmallComponent {...props} />;

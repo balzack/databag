@@ -1,5 +1,5 @@
-import React, {useEffect, useState, useRef} from 'react';
-import {Animated, useAnimatedValue, Platform, Keyboard, KeyboardEvent, TextInput as RawInput, Modal, ScrollView, Pressable, View, FlatList} from 'react-native';
+import React, {useEffect, useState, useRef, useContext} from 'react';
+import {Animated, useAnimatedValue, Platform, Keyboard, TextInput as RawInput, InputAccessoryView, Modal, ScrollView, Pressable, View, FlatList, useWindowDimensions} from 'react-native';
 import {styles} from './Conversation.styled';
 import {useConversation} from './useConversation.hook';
 import {Message} from '../message/Message';
@@ -15,9 +15,15 @@ import {VideoFile} from './videoFile/VideoFile';
 import {AudioFile} from './audioFile/AudioFile';
 import {BinaryFile} from './binaryFile/BinaryFile';
 import DocumentPicker from 'react-native-document-picker';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {AppContext} from '../context/AppContext';
+import {ContextType} from '../context/ContextType';
+import {composerBottom, coverRailInset, isDuoCoverScreen, messageListBottomInset} from '../utils/windowLayout';
+import {useKeyboardOverlap} from '../utils/useKeyboardOverlap';
+import {conversationScrollKey, readConversationScroll, saveConversationScroll} from './conversationScroll';
 
 const SCROLL_THRESHOLD = 16;
+const CONVERSATION_INPUT_ACCESSORY = 'databagConversationInput';
 
 export type MediaAsset = {
   encrypted?: {type: string; thumb: string; label: string; extension: string; parts: {blockIv: string; partId: string}[]};
@@ -36,37 +42,26 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
   const [selected, setSelected] = useState(null as null | string);
   const [colorMenu, setColorMenu] = useState(false);
   const [sizeModal, setSizeModal] = useState(false);
-  const thread = useRef();
+  const app = useContext(AppContext) as ContextType;
+  const insets = useSafeAreaInsets();
+  const dim = useWindowDimensions();
+  const keyboardOverlap = useKeyboardOverlap();
+  const [composerHeight, setComposerHeight] = useState(76);
+  const [headerHeight, setHeaderHeight] = useState(layout === 'large' ? 64 : 72);
+  const thread = useRef<any>(null);
   const scrolled = useRef(false);
+  const restoredScroll = useRef(false);
+  const scrollKeyRef = useRef('');
   const contentHeight = useRef(0);
-  const contentLead = useRef(null);
+  const contentLead = useRef<string | null>(null);
   const scrollOffset = useRef(0);
   const busy = useRef(false);
   const scale = useAnimatedValue(0);
   const [options, setOptions] = useState(false);
   const theme = useTheme();
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const [focused, setFocused] = useState(false);
-
-  function onKeyboardShow(event: KeyboardEvent) {
-    setKeyboardHeight(event.endCoordinates.height);
-  }
-
-  function onKeyboardHide() {
-    setKeyboardHeight(0);
-  }
-
-  useEffect(() => {
-    const onShow = Keyboard.addListener('keyboardDidShow', onKeyboardShow);
-    const onHide = Keyboard.addListener('keyboardDidHide', onKeyboardHide);
-
-    return () => {
-      onShow.remove();
-      onHide.remove();
-      actions.close();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const blurType = theme.dark ? 'dark' : 'light';
+  const glassTint = theme.dark ? 'rgba(22,22,22,0.38)' : 'rgba(255,255,255,0.42)';
+  const glassFallback = theme.dark ? 'rgba(28,28,28,0.92)' : 'rgba(246,246,246,0.94)';
 
   const alertParams = {
     title: state.strings.operationFailed,
@@ -131,6 +126,7 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
   };
 
   const onClose = () => {
+    Keyboard.dismiss();
     close();
 
     setTimeout(() => {
@@ -138,7 +134,22 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
     }, 250);
   };
 
+  const focusedChannel = app.state.focus && typeof app.state.focus.getFocused === 'function' ? app.state.focus.getFocused() : null;
+  scrollKeyRef.current = focusedChannel ? conversationScrollKey(focusedChannel.cardId, focusedChannel.channelId) : '';
+
   const onContent = (width, height) => {
+    if (!restoredScroll.current && thread.current) {
+      restoredScroll.current = true;
+      const saved = scrollKeyRef.current ? readConversationScroll(scrollKeyRef.current) : 0;
+      if (saved > 0) {
+        scrollOffset.current = saved;
+        scrolled.current = saved > SCROLL_THRESHOLD;
+        thread.current.scrollToOffset({offset: saved, animated: false});
+      }
+      contentLead.current = state.topics.length > 0 ? state.topics[0].topicId : null;
+      contentHeight.current = height;
+      return;
+    }
     const currentLead = state.topics.length > 0 ? state.topics[0].topicId : null;
     if (scrolled.current) {
       if (currentLead !== contentLead.current) {
@@ -164,6 +175,9 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
       }
     }
     scrollOffset.current = offset;
+    if (scrollKeyRef.current) {
+      saveConversationScroll(scrollKeyRef.current, offset);
+    }
   };
 
   const addImage = async () => {
@@ -226,7 +240,7 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
     }
   };
 
-  const media = state.assets.map((asset, index) => {
+  const media = state.assets.map((asset: {type: string; path: string}, index: number) => {
     if (asset.type === 'image') {
       return <ImageFile key={index} path={asset.path} disabled={sending} remove={() => actions.removeAsset(index)} />;
     } else if (asset.type === 'video') {
@@ -238,7 +252,20 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
     }
   });
 
-  const offset = state.keyboardOffset + keyboardHeight - (Platform.OS === 'ios' && layout === 'large' ? 0 : Platform.OS === 'ios' ? 96 : 80)
+  // The phone tab bar is 96pt and already covers the home indicator.
+  // On the wide pane the view itself reaches the screen bottom, so the
+  // resting inset is the safe area once. An open keyboard replaces that
+  // inset; it is not added to it.
+  // The right pane is flush with the screen's right edge only. A full-width
+  // phone or cover display is flush with both, including a side status bar.
+  const coverScreen = layout !== 'large' && isDuoCoverScreen(dim.width, dim.height);
+  const padLeft = layout === 'large' ? 0 : insets.left;
+  const padRight = coverScreen ? coverRailInset(insets.right) : insets.right;
+  // The phone tab bar is 96pt. The Duo cover uses a side rail instead, so the
+  // composer rests on the bottom safe area, the same as the wide pane.
+  const restingBottom = layout === 'large' || coverScreen ? insets.bottom : 96;
+  const composerOffset = composerBottom(keyboardOverlap, restingBottom, state.keyboardOffset);
+  const listBottomInset = messageListBottomInset(composerOffset, composerHeight);
   const disableImage = !state.detailSet || !state.detail?.enableImage;
   const disableVideo = !state.detailSet || !state.detail?.enableVideo;
   const disableAudio = !state.detailSet || !state.detail?.enableAudio;
@@ -246,59 +273,29 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
 
   return (
     <View style={styles.component}>
-      <Surface elevation={2} mode="flat" style={{ ...styles.content, paddingBottom: layout === 'large' ? 0 : 96 }}>
-        <Surface elevation={layout === 'large' ? 2 : 9} mode="flat" style={styles.surfaceMaxWidth}>
-          <SafeAreaView edges={['left', 'right']} style={layout === 'large' ? { ...styles.safeAreaHeader, borderColor: theme.colors.outline } : styles.safeAreaNav}>
-            <Pressable style={styles.navIcon} onPress={onClose}>
-              { layout === 'large' && (
-                <Icon size={32} source="close" />
-              )}
-              { layout !== 'large' && (
-                <Icon size={32} source="left" color={'white'} />
-              )}
-            </Pressable>
-            <View style={{ ...styles.title, opacity: state.showMessages ? 1 : 0 }}>
-              {state.detailSet && state.subject && (
-                <Text numberOfLines={1} style={{ ...styles.smLabel, color: layout !== 'large' ? 'white' : theme.colors.onSurface }}>
-                  {state.subject}
-                </Text>
-              )}
-              {state.detailSet && state.host && !state.subject && state.subjectNames.length === 0 && (
-                <Text numberOfLines={1} style={{ ...styles.smLabel, color: layout !== 'large' ? 'white' : theme.colors.onSurface }}>
-                  {state.strings.notes}
-                </Text>
-              )}
-              {state.detailSet && !state.subject && state.subjectNames.length > 0 && (
-                <Text numberOfLines={1} style={{ ...styles.smLabel, color: layout !== 'large' ? 'white' : theme.colors.onSurface }}>
-                  {state.subjectNames.join(', ')}
-                </Text>
-              )}
-              {state.detailSet && !state.subject && state.unknownContacts > 0 && (
-                <Text numberOfLines={1} style={{ ...styles.smUnknown, color: layout !== 'large' ? 'white' : undefined }}>{`, ${state.strings.unknownContact} (${state.unknownContacts})`}</Text>
-              )}
-            </View>
-            {state.offsync && (
-              <Icon size={24} source="warning" color={theme.colors.error} />
-            )}
-            <Pressable onPress={openDetails} style={styles.navIcon}>
-              <Icon size={28} source="gear-six" color={layout !== 'large' ? 'white' : undefined} />
-            </Pressable>
-          </SafeAreaView>
-        </Surface>
-
-        <SafeAreaView style={styles.thread} edges={['left', 'right']}>
+      <View style={styles.content}>
+        <View style={styles.thread}>
           <FlatList
-            style={{...styles.messageList, opacity: state.showMessages ? 1 : 0}}
+            style={[styles.messageListFill, {opacity: state.showMessages ? 1 : 0}]}
             inverted
             ref={thread}
             onScroll={onScroll}
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            keyboardShouldPersistTaps="handled"
             data={state.topics}
             initialNumToRender={32}
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator={true}
             onContentSizeChange={onContent}
             onEndReached={loadMore}
             onEndReachedThreshold={0}
-            contentContainerStyle={styles.smMessages}
+            contentInsetAdjustmentBehavior="never"
+            // Inverted list: paddingTop is the visual bottom. It matches a
+            // bottom content inset of keyboard overlap plus composer height,
+            // so the newest message can scroll clear of the floating composer.
+            // Left and right clear a side status bar. Absolute children ignore
+            // SafeAreaView padding, so the insets are applied directly.
+            contentContainerStyle={{paddingTop: listBottomInset, paddingBottom: headerHeight, paddingLeft: padLeft, paddingRight: padRight}}
+            scrollIndicatorInsets={{top: listBottomInset, bottom: headerHeight, left: padLeft, right: padRight}}
             renderItem={({item}) => {
               const {host} = state;
               const card = state.cards.get(item.guid) || null;
@@ -307,20 +304,62 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
             }}
             keyExtractor={topic => topic.topicId}
           />
-          {state.showMessages && state.topics.length === 0 && <Text style={styles.empty}>{state.strings.noMessages}</Text>}
+          {state.showMessages && state.topics.length === 0 && <Text style={[styles.empty, {left: 24 + padLeft, right: 24 + padRight}]}>{state.strings.noMessages}</Text>}
           {!state.showMessages && (
-            <View style={styles.loading}>
+            <View style={[styles.loading, {left: padLeft, right: padRight}]}>
               <ActivityIndicator size="large" />
             </View>
           )}
           {state.showMessages && more && (
-            <View style={styles.more}>
+            <View style={[styles.more, {left: padLeft, right: padRight}]}>
               <ActivityIndicator />
             </View>
           )}
-          <Surface style={styles.canvas} mode="flat" elevation={2}>
-            <Surface style={{...styles.frame, borderColor: theme.colors.outlineVariant}} mode="flat" elevation={0}>
-              <Animated.View style={[{}, {height: scale}]}>
+          <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)} style={styles.floatingHeader} pointerEvents="box-none">
+            <BlurView pointerEvents="none" style={styles.glassFill} blurType={blurType} blurAmount={20} reducedTransparencyFallbackColor={glassFallback} />
+            <View pointerEvents="none" style={[styles.glassFill, {backgroundColor: glassTint}]} />
+            <View style={layout === 'large' ? {...styles.safeAreaHeader, borderColor: 'transparent', marginLeft: 16 + padLeft, marginRight: 16 + padRight} : {...styles.safeAreaNav, paddingLeft: 8 + padLeft, paddingRight: 8 + padRight}}>
+            <Pressable style={styles.navIcon} onPress={onClose}>
+              { layout === 'large' && (
+                <Icon size={32} source="close" />
+              )}
+              { layout !== 'large' && (
+                <Icon size={32} source="left" color={theme.colors.onSurface} />
+              )}
+            </Pressable>
+            <View style={{ ...styles.title, opacity: state.showMessages ? 1 : 0 }}>
+              {state.detailSet && state.subject && (
+                <Text numberOfLines={1} style={{ ...styles.smLabel, color: theme.colors.onSurface }}>
+                  {state.subject}
+                </Text>
+              )}
+              {state.detailSet && state.host && !state.subject && state.subjectNames.length === 0 && (
+                <Text numberOfLines={1} style={{ ...styles.smLabel, color: theme.colors.onSurface }}>
+                  {state.strings.notes}
+                </Text>
+              )}
+              {state.detailSet && !state.subject && state.subjectNames.length > 0 && (
+                <Text numberOfLines={1} style={{ ...styles.smLabel, color: theme.colors.onSurface }}>
+                  {state.subjectNames.join(', ')}
+                </Text>
+              )}
+              {state.detailSet && !state.subject && state.unknownContacts > 0 && (
+                <Text numberOfLines={1} style={{ ...styles.smUnknown, color: theme.colors.onSurface }}>{`, ${state.strings.unknownContact} (${state.unknownContacts})`}</Text>
+              )}
+            </View>
+            {state.offsync && (
+              <Icon size={24} source="warning" color={theme.colors.error} />
+            )}
+            <Pressable onPress={openDetails} style={styles.navIcon}>
+              <Icon size={28} source="gear-six" color={theme.colors.onSurface} />
+            </Pressable>
+            </View>
+          </View>
+          <View onLayout={event => setComposerHeight(event.nativeEvent.layout.height)} style={[styles.floatingComposer, {bottom: composerOffset, left: 12 + padLeft, right: 12 + padRight}]}>
+            <BlurView pointerEvents="none" style={styles.glassFill} blurType={blurType} blurAmount={24} reducedTransparencyFallbackColor={glassFallback} />
+            <View pointerEvents="none" style={[styles.glassFill, {backgroundColor: glassTint}]} />
+            <View style={{...styles.frame, borderColor: theme.colors.outlineVariant, backgroundColor: 'transparent'}}>
+              <Animated.View style={{height: scale, overflow: 'hidden'}}>
                 {state.assets.length > 0 && <View style={styles.assetSpacer} />}
                 <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={styles.smCarousel} contentContainerStyle={styles.assets}>
                   {media}
@@ -412,12 +451,24 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
                   )}
                 </Menu>
                 <View style={styles.textInput}>
+                  {Platform.OS === 'ios' && (
+                    <InputAccessoryView nativeID={CONVERSATION_INPUT_ACCESSORY}>
+                      <View style={[styles.accessory, {borderTopColor: theme.colors.outlineVariant}]}>
+                        <View pointerEvents="none" style={[styles.accessoryFill, {left: -insets.left, right: -insets.right, backgroundColor: theme.colors.elevation.level2}]} />
+                        <View style={{paddingLeft: insets.left, paddingRight: insets.right, flexGrow: 1, alignItems: 'flex-end'}}>
+                          <Pressable accessibilityRole="button" onPress={() => Keyboard.dismiss()} style={styles.accessoryButton}>
+                            <Text style={[styles.accessoryLabel, {color: theme.colors.primary}]}>Done</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </InputAccessoryView>
+                  )}
                   <RawInput
                     multiline={true}
                     mode="outlined"
                     dense={true}
-                    onFocus={() => setFocused(true)}
-                    onBlur={() => setFocused(false)}
+                    blurOnSubmit={false}
+                    inputAccessoryViewID={Platform.OS === 'ios' ? CONVERSATION_INPUT_ACCESSORY : undefined}
                     style={{color: state.textColorSet ? state.textColor : theme.colors.onSurface, fontSize: state.textSize}}
                     outlineColor="transparent"
                     activeOutlineColor={Colors.placeholder}
@@ -440,13 +491,10 @@ export function Conversation({layout, close, openDetails}: {layotu: string; clos
                   onPress={sendMessage}
                 />
               </View>
-            </Surface>
-          </Surface>
-          { focused && (
-            <Surface style={{...styles.keyboardSpacer, height: offset}} mode="flat" elevation={2} />
-          )}
-        </SafeAreaView>
-      </Surface>
+            </View>
+          </View>
+        </View>
+      </View>
       <Confirm show={alert} params={alertParams} />
       <Confirm show={mediaError} params={errParams} />
       <Modal animationType="fade" transparent={true} supportedOrientations={['portrait', 'landscape']} visible={colorMenu} onRequestClose={() => setColorMenu(false)}>

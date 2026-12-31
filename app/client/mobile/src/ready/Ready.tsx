@@ -1,5 +1,6 @@
 import React from 'react';
-import {View, SafeAreaView} from 'react-native';
+import {View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {styles} from './Ready.styled';
 import {useReady} from './useReady.hook';
 import {Surface, Button, Text} from 'react-native-paper';

@@ -134,13 +134,29 @@ export const styles = StyleSheet.create({
     height: '100%',
     position: 'absolute',
   },
+  coverRail: {
+    position: 'absolute',
+    zIndex: 5,
+    alignItems: 'center',
+    gap: 12,
+  },
+  coverRailButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    margin: 0,
+  },
   tabContainer: {
-    overflow: 'hidden',
     position: 'absolute',
     bottom: 0,
     left: 0,
     width: '100%',
     backgroundColor: 'transparent',
+  },
+  // Paper warns when a Surface has overflow hidden; clip in this inner View instead.
+  tabClip: {
+    width: '100%',
+    overflow: 'hidden',
   },
   tabWrapper: {
     overflow: 'hidden',

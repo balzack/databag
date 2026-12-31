@@ -7,9 +7,11 @@ import {styles} from './VideoAsset.styled';
 import {BlurView} from '@react-native-community/blur';
 import Video, {VideoRef} from 'react-native-video';
 import {activateKeepAwake, deactivateKeepAwake} from '@sayem314/react-native-keep-awake';
+import {useWindowLayout} from '../../utils/useWindowLayout';
 
 export function VideoAsset({topicId, asset, loaded, show}: {topicId: string; asset: MediaAsset; loaded: () => void; show: boolean}) {
   const {state, actions} = useVideoAsset(topicId, asset);
+  const preview = useWindowLayout() === 'large' ? 176 : 92;
   const [modal, setModal] = useState(false);
   const opacity = useAnimatedValue(0);
   const videoRef = useRef<VideoRef>(null as null | VideoRef);
@@ -89,7 +91,7 @@ export function VideoAsset({topicId, asset, loaded, show}: {topicId: string; ass
       {state.thumbUrl && (
         <Pressable style={styles.container} onPress={showVideo}>
           <Animated.View style={[styles.thumb, {opacity}]}>
-            <Image resizeMode="contain" height={92} width={92 * state.ratio} source={{uri: state.thumbUrl}} onLoad={actions.loaded} />
+            <Image resizeMode="contain" height={preview} width={preview * state.ratio} source={{uri: state.thumbUrl}} onLoad={actions.loaded} />
             <Surface elevation={2} style={styles.button}>
               <Icon size={32} source="play-circle-outline" />
             </Surface>

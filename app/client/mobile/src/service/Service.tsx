@@ -23,6 +23,7 @@ export function Service() {
             <Setup />
           </View>
           <Surface style={styles.tabContainer} elevation={4}>
+            <View style={styles.tabClip}>
             <BlurView style={styles.blur} blurType="light" blurAmount={8} reducedTransparencyFallbackColor="dark" />
             <View style={[styles.tabBar, {backgroundColor: theme.colors.bar}]}>
               <SafeAreaView style={styles.tabRow} edges={['bottom']}>
@@ -71,6 +72,7 @@ export function Service() {
                   />
                 )}
               </SafeAreaView>
+            </View>
             </View>
           </Surface>
         </View>

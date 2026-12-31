@@ -15,6 +15,7 @@ import MaterialIcon from 'react-native-vector-icons/MaterialIcons';
 import {SignOut, PaperPlaneRight, PlusSquare, CaretLeft, ChatTeardropSlash, ChatTeardrop, ArrowCounterClockwise, Camera, EnvelopeSimple, Warning, HouseSimple, Star, HardDrive, LockOpen, UserMinus, PlayCircle, StopCircle, UsersFour, DotsThreeCircle, VideoCamera, VideoCameraSlash, ArrowsInSimple, BellSlash, Phone, Microphone, MicrophoneSlash, FrameCorners, WarningCircle, Link, LinkBreak, AddressBook, ChatCircle, GearSix} from 'phosphor-react-native';
 import {useColorScheme} from 'react-native';
 import {MD3LightTheme, MD3DarkTheme, PaperProvider} from 'react-native-paper';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 
 const databagColors = {
   light: {
@@ -282,22 +283,24 @@ function App(): React.JSX.Element {
   backgroundColor = colorScheme === 'dark' ? databagColors.dark.elevation.level3 : databagColors.light.elevation.level3;
 
   return (
-    <AppContextProvider>
-      <DisplayContextProvider>
-        <PaperProvider settings={{icon: FontMix}} theme={theme}>
-          <MemoryRouter>
-            <StatusBar backgroundColor={colorScheme === 'dark' ? '#191919' : '#8FBEA7'} />
-            <Root />
-            <Routes>
-              <Route path="/" element={<View />} />
-              <Route path="/access" element={<Access />} />
-              <Route path="/service" element={<Service />} />
-              <Route path="/session" element={<Session share={share} />} />
-            </Routes>
-          </MemoryRouter>
-        </PaperProvider>
-      </DisplayContextProvider>
-    </AppContextProvider>
+    <SafeAreaProvider>
+      <AppContextProvider>
+        <DisplayContextProvider>
+          <PaperProvider settings={{icon: FontMix}} theme={theme}>
+            <MemoryRouter>
+              <StatusBar backgroundColor={colorScheme === 'dark' ? '#191919' : '#8FBEA7'} />
+              <Root />
+              <Routes>
+                <Route path="/" element={<View />} />
+                <Route path="/access" element={<Access />} />
+                <Route path="/service" element={<Service />} />
+                <Route path="/session" element={<Session share={share} />} />
+              </Routes>
+            </MemoryRouter>
+          </PaperProvider>
+        </DisplayContextProvider>
+      </AppContextProvider>
+    </SafeAreaProvider>
   );
 }
 

@@ -42,6 +42,7 @@ export function Selector({share, selected, channels}: {share: {filePath: string;
           </View>
           <View style={styles.data}>
             <Surface elevation={1} mode="flat" style={styles.channels}>
+              <View style={styles.channelsClip}>
               {channels.length === 0 && <Text style={styles.empty}>{state.strings.noTopics}</Text>}
               {channels.length > 0 && (
                 <FlatList
@@ -78,6 +79,7 @@ export function Selector({share, selected, channels}: {share: {filePath: string;
                   keyExtractor={channel => `${channel.cardId}:${channel.channelId}`}
                 />
               )}
+              </View>
             </Surface>
           </View>
           <View style={styles.controls}>

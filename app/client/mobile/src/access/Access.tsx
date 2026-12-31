@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {useAnimatedValue, Platform, Animated, Modal, ScrollView, View, Image, SafeAreaView} from 'react-native';
+import {useAnimatedValue, Platform, Animated, Modal, ScrollView, View, Image, SafeAreaView, useWindowDimensions} from 'react-native';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {useAccess} from './useAccess.hook';
 import {styles} from './Access.styled';
@@ -9,6 +9,7 @@ import {BlurView} from '@react-native-community/blur';
 import {InputCode} from '../utils/InputCode';
 import {tos} from '../constants/terms';
 import {Confirm} from '../confirm/Confirm';
+import {splashArtSize} from '../utils/windowLayout';
 
 export function Access() {
   const {state, actions} = useAccess();
@@ -18,6 +19,8 @@ export function Access() {
   const [otp, setOtp] = useState(false);
   const [terms, setTerms] = useState(false);
   const theme = useTheme();
+  const {width: windowWidth, height: windowHeight} = useWindowDimensions();
+  const art = splashArtSize(windowWidth, windowHeight);
   const switching = useAnimatedValue(1);
 
   const fadeIn = (mode: string) => {
@@ -86,11 +89,6 @@ export function Access() {
 
   return (
     <Surface style={styles.full} elevation={9}>
-      {state.mode === 'splash' && (
-        <Animated.View style={[styles.splash, {opacity: switching}]}>
-          <Image style={styles.typer} source={typer} resizeMode="contain" />
-        </Animated.View>
-      )}
       <KeyboardAwareScrollView style={styles.frame} contentContainerStyle={styles.scroll} enableOnAndroid={true}>
         <SafeAreaView style={styles.wrapper} edges={['top', 'bottom']}>
           <View style={styles.form}>
@@ -102,6 +100,11 @@ export function Access() {
                 <Text style={styles.headline} variant="titleSmall">
                   {state.strings.communication}
                 </Text>
+              </Animated.View>
+            )}
+            {state.mode === 'splash' && art.height > 0 && (
+              <Animated.View style={[styles.mark, {opacity: switching}]}>
+                <Image style={{width: art.width, height: art.height}} source={typer} resizeMode="contain" />
               </Animated.View>
             )}
             {state.mode === 'splash' && (

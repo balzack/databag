@@ -5,8 +5,17 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
-platform :ios, min_ios_version_supported
+# Xcode 27.1 only accepts iOS deployment targets of 15.0 or higher.
+platform :ios, '15.1'
 prepare_react_native_project!
+
+# Link this app with the iOS 27.1 SDK (Xcode 27.1) or later. iPhone Duo keeps
+# apps built with the iOS 26 SDK or earlier in a scaled, phone-sized window.
+# The minimum iOS version is 15.1: Xcode 27.1 rejects 13.4 and anything older.
+# The SDK you link still decides Duo compatibility mode, so build with Xcode 27.1.
+# Do not set UIRequiresFullScreen. From iOS 27 it no longer opts out of
+# resizing, and a portrait-only iPhone app is scaled on the Duo inner display
+# and in Split View. Info.plist already allows every orientation.
 
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
@@ -38,5 +47,13 @@ target 'Databag' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+    # Xcode 27.1 rejects pods that still declare iOS 8/12/13.x as their minimum.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |bc|
+        if Gem::Version.new(bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] || '0') < Gem::Version.new('15.1')
+          bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
+        end
+      end
+    end
   end
 end

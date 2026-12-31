@@ -1,13 +1,16 @@
 import React, {useEffect} from 'react';
-import {useAnimatedValue, Animated, View, SafeAreaView, Image} from 'react-native';
+import {useAnimatedValue, Animated, View, SafeAreaView, Image, useWindowDimensions} from 'react-native';
 import {styles} from './Welcome.styled';
 import {useWelcome} from './useWelcome.hook';
 import typer from '../images/typer.png';
+import {splashArtSize} from '../utils/windowLayout';
 import {Surface, Button, Text, Icon} from 'react-native-paper';
 import {Colors} from '../constants/Colors';
 
 export function Welcome({next}: {next: () => void}) {
   const {state} = useWelcome();
+  const {width: windowWidth, height: windowHeight} = useWindowDimensions();
+  const art = splashArtSize(windowWidth, windowHeight, {maxHeight: 192, reserved: 520});
   const show = useAnimatedValue(0);
 
   useEffect(() => {
@@ -22,9 +25,6 @@ export function Welcome({next}: {next: () => void}) {
   return (
     <Surface elevation={9}>
       <Animated.View style={[styles.full, {opacity: show}]}>
-        <View style={styles.splash}>
-          <Image style={styles.typer} source={typer} resizeMode="contain" />
-        </View>
         <View style={styles.frame}>
           <View style={styles.wrapper}>
             <View style={styles.form}>
@@ -39,6 +39,11 @@ export function Welcome({next}: {next: () => void}) {
                 </Text>
               </View>
             </View>
+            {art.height > 0 && (
+              <Animated.View style={[styles.mark, {opacity: show}]}>
+                <Image style={{width: art.width, height: art.height}} source={typer} resizeMode="contain" />
+              </Animated.View>
+            )}
             <View style={styles.detail}>
               <View style={styles.steps}>
                 <View style={styles.step}>
